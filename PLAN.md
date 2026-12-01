@@ -158,9 +158,16 @@ key = user_id → aynı kullanıcının eventleri aynı partition'a gider
 
 ## Aşamalar
 
-### Phase 0A — Minimal Başlangıç (Önce Çalışan Sistem)
-- [ ] Monorepo klasör yapısı oluştur
-- [ ] Docker Compose: **sadece PostgreSQL + Redis**
+> **Sıralama ilkeleri**
+> - **Altyapı ihtiyaç anında eklenir:** Kafka, RabbitMQ ve gözlem araçları, onları kullanacak kod yazılırken kurulur.
+> - **Teori konuları (API design, DB design) pratiğe dağıtılır:** ilk ihtiyaç duyulduğu aşamada öğrenilir.
+> - **Test sona bırakılmaz:** her aşama kendi testleriyle biter.
+>
+> Parantez içindeki etiketler (ör. `P3`), maddenin eski plandaki phase numarasıdır.
+
+### Aşama 1 — Temel: Çalışan İskelet
+- [x] Monorepo klasör yapısı oluştur
+- [x] Docker Compose: **sadece PostgreSQL + Redis**
 - [ ] Shared kütüphane: logger, error types, standart error response
 - [ ] **Log standardı**: requestId, userId, service, method, url, latency, status, errorCode alanları — baştan sabitle
 - [ ] **Config yönetimi**: typed config, .env validation (zod), dev/staging/prod ayrımı
@@ -169,13 +176,8 @@ key = user_id → aynı kullanıcının eventleri aynı partition'a gider
 - [ ] 3 servis boilerplate: api-gateway, user-service, wallet-service
 - [ ] Her servis ayağa kalkar ve birbirine ulaşır
 
-### Phase 0B — Altyapı Genişlet
-- [ ] Docker Compose'a Kafka + RabbitMQ ekle
-- [ ] Docker Compose'a Jaeger + Prometheus + Grafana + Loki ekle
-- [ ] Shared tracing kütüphanesi (OpenTelemetry)
-- [ ] Kalan servis boilerplate'leri: payment, order, inventory, notification
-
-### Phase 1 — Auth & User
+### Aşama 2 — Kimlik ve Güvenlik
+**Auth & User** (`P1`)
 - [ ] user-service: kayıt, login endpoint
 - [ ] JWT access token + refresh token
 - [ ] **Refresh Token Rotation**: her refresh'te yeni token üret, eskiyi geçersiz kıl
@@ -184,48 +186,50 @@ key = user_id → aynı kullanıcının eventleri aynı partition'a gider
 - [ ] Rate limiting (Redis + sliding window)
 - [ ] Unit testler
 
-### Phase 1.5 — Security
+**İlk şema** (`P3`)
+- [ ] **UUID vs BIGINT**: primary key seçimi, tradeoff'ları
+- [ ] **Unique Constraint**: idempotency key, email unique
+- [ ] **Migration Strategy**: up/down migration, zero-downtime migration teknikleri
+
+**İlk endpoint'ler** (`P2`)
+- [ ] **Resource naming**: noun-based URL'ler (`/orders` değil `/createOrder`)
+- [ ] **HTTP status codes**: 200/201/204/400/401/403/404/409/422/500 — ne zaman hangisi
+- [ ] Her endpoint için OpenAPI (Swagger) doc yaz (bundan sonraki her aşamada devam)
+
+**Güvenlik çekirdeği** (`P1.5`)
 - [ ] **Helmet**: HTTP security headers (XSS, clickjacking, MIME sniff)
 - [ ] **CORS**: origin whitelist, credentialed requests
 - [ ] **SQL Injection**: parameterized queries zorunlu, ORM raw query audit
-- [ ] **XSS**: input sanitization, output encoding
-- [ ] **CSRF**: double-submit cookie veya CSRF token (stateful endpoint'ler için)
 - [ ] **Secrets Management**: env var'lar container secret olarak mount, kod içinde hardcode yok
-- [ ] **OWASP Top 10** checklist: her madde için projede karşılığı nedir gözden geçir
-- [ ] Security test: OWASP ZAP ile basit tarama
 
-### Phase 2 — API Design
-- [ ] **Resource naming**: noun-based URL'ler (`/orders` değil `/createOrder`)
-- [ ] **HTTP status codes**: 200/201/204/400/401/403/404/409/422/500 — ne zaman hangisi
+### Aşama 3 — Cüzdan ve Ledger
+**Wallet & Ledger** (`P4`)
+- [ ] wallet-service: bakiye tablosu + version kolonu
+- [ ] Double-entry ledger: her işlem debit + credit kaydı
+- [ ] Atomic update ile bakiye düş (balance >= amount kontrolü)
+- [ ] Optimistic locking (version çakışırsa retry)
+- [ ] Integration testler (Testcontainers)
+- [ ] Load test (k6): wallet concurrent update testi (`P12`)
+
+**Database Design** (`P3`)
+- [ ] **Normalization**: 1NF/2NF/3NF — hangi tablo neden ayrıldı
+- [ ] **Indexes**: B-tree, hangi kolonlara index, neden
+- [ ] **Composite Index**: `(user_id, created_at)` gibi çok kolonlu index stratejisi
+- [ ] **Partial Index**: `WHERE status = 'pending'` gibi filtered index
+- [ ] **Foreign Key**: referential integrity, cascade davranışları
+- [ ] **Check Constraint**: `balance >= 0`, `amount > 0`
+- [ ] **Soft Delete**: `deleted_at` kolonu — gerçek silme yerine
+- [ ] **Partitioning** (teorik): range/list/hash partition ne zaman kullanılır
+
+**API Design: işlem geçmişi endpoint'i** (`P2`)
 - [ ] **Idempotent HTTP methods**: GET/PUT/DELETE idempotent, POST değil — buna göre tasarla
 - [ ] **Pagination**: offset-based (`?page=1&limit=20`) — basit liste endpoint'leri için
 - [ ] **Cursor pagination**: (`?cursor=xxx&limit=20`) — büyük dataset, feed tarzı endpoint'ler için
 - [ ] **Filtering**: `?status=active&currency=TRY` — query param stratejisi
 - [ ] **Sorting**: `?sort=createdAt&order=desc`
 - [ ] **Versioning**: `/api/v1/` → `/api/v2/` geçişi nasıl yönetilir, breaking change stratejisi
-- [ ] Her endpoint için OpenAPI (Swagger) doc yaz
 
-### Phase 3 — Database Design
-- [ ] **Normalization**: 1NF/2NF/3NF — hangi tablo neden ayrıldı
-- [ ] **UUID vs BIGINT**: primary key seçimi, tradeoff'ları
-- [ ] **Indexes**: B-tree, hangi kolonlara index, neden
-- [ ] **Composite Index**: `(user_id, created_at)` gibi çok kolonlu index stratejisi
-- [ ] **Partial Index**: `WHERE status = 'pending'` gibi filtered index
-- [ ] **Foreign Key**: referential integrity, cascade davranışları
-- [ ] **Unique Constraint**: idempotency key, email unique
-- [ ] **Check Constraint**: `balance >= 0`, `amount > 0`
-- [ ] **Soft Delete**: `deleted_at` kolonu — gerçek silme yerine
-- [ ] **Migration Strategy**: up/down migration, zero-downtime migration teknikleri
-- [ ] **Partitioning** (teorik): range/list/hash partition ne zaman kullanılır
-
-### Phase 4 — Wallet & Ledger
-- [ ] wallet-service: bakiye tablosu + version kolonu
-- [ ] Double-entry ledger: her işlem debit + credit kaydı
-- [ ] Atomic update ile bakiye düş (balance >= amount kontrolü)
-- [ ] Optimistic locking (version çakışırsa retry)
-- [ ] Integration testler (Testcontainers)
-
-### Phase 5 — Caching
+**Caching** (`P5`)
 - [ ] **Cache Aside**: önce cache bak, miss ise DB'den çek, cache'e yaz
 - [ ] **Write Through**: yazarken aynı anda cache'i de güncelle
 - [ ] **Write Behind**: önce cache'e yaz, async olarak DB'ye flush
@@ -234,16 +238,39 @@ key = user_id → aynı kullanıcının eventleri aynı partition'a gider
 - [ ] **Hot Keys**: tek key'e çok istek giderse ne olur, local cache + Redis kombinasyonu
 - [ ] wallet balance read path → Cache Aside ile optimize et
 
-### Phase 6 — Idempotency & Payment
+### Aşama 4 — Ödeme, Idempotency, Outbox
+- [ ] Docker Compose'a **Kafka** ekle (`P0B`)
+- [ ] payment-service boilerplate (`P0B`)
 - [ ] Idempotency key middleware (Redis'te sakla, TTL ile)
 - [ ] payment-service: ödeme simülasyonu (mock 3rd party, %10 fail rate)
+- [ ] Kafka producer kurulumu (key = user_id) — consumer tarafı Aşama 6'da (`P7`)
 - [ ] Outbox tablosu + Polling Publisher (background job)
-- [ ] Retry mekanizması (exponential backoff)
+- [ ] Retry + exponential backoff + jitter (`P6`, `P9`)
 
-### Phase 7 — Order & Inventory + Message Queue Semantics
+### Aşama 5 — Görünürlük
+- [ ] Docker Compose'a **Jaeger + Prometheus + Grafana + Loki** ekle (`P0B`)
+- [ ] Shared tracing kütüphanesi (OpenTelemetry) (`P0B`)
+- [ ] Health check endpoint'leri (/health, /ready) (`P9`)
+
+**Observability** (`P11`)
+- [ ] OpenTelemetry SDK her servise ekle
+- [ ] Distributed tracing: trace_id tüm servisler boyunca akıyor
+- [ ] **RED metodolojisi**: Rate (RPS), Errors (error %), Duration (latency) — her servis için
+- [ ] **USE metodolojisi**: Utilization, Saturation, Errors — infra (CPU, memory, DB conn)
+- [ ] **Latency p95 / p99**: histogram_quantile ile Prometheus'ta hesapla
+- [ ] Prometheus metrics: request count, latency histogram, error rate
+- [ ] Grafana dashboard: RED paneli (consumer lag ve saga panelleri Aşama 6'da eklenir)
+- [ ] Loki structured logging — standart format (Aşama 1'de tanımlanan)
+- [ ] Alert kuralları: error rate > %1, p99 > 500ms, consumer lag > 1000
+
+### Aşama 6 — Sipariş, Stok ve Saga
+- [ ] Docker Compose'a **RabbitMQ** ekle (`P0B`)
+- [ ] Kalan servis boilerplate'leri: order, inventory, notification (`P0B`)
+
+**Order & Inventory + Message Queue Semantics** (`P7`)
 - [ ] order-service: sipariş oluştur
 - [ ] inventory-service: stok yönetimi
-- [ ] Kafka producer/consumer kurulumu (key = user_id)
+- [ ] Kafka consumer kurulumu
 - [ ] order.created → inventory rezervasyon akışı
 - [ ] Consumer group yapılandırması
 - [ ] **At-least-once delivery**: consumer idempotent olmalı, aynı mesaj 2 kez gelebilir
@@ -254,20 +281,19 @@ key = user_id → aynı kullanıcının eventleri aynı partition'a gider
 - [ ] **Dead Letter Topic**: tüm retry'lar başarısız → DLT'ye düşer, alert tetiklenir
 - [ ] **Consumer Lag monitoring**: Grafana'da consumer lag dashboard'u
 
-### Phase 8 — Saga Pattern
+**Saga Pattern** (`P8`)
 - [ ] Choreography saga: event chain ile akış
 - [ ] Orchestration saga: order-service merkezi koordinatör
 - [ ] Compensating transaction: her adımın geri alımı
 - [ ] Saga state tablosu (DB'de adım takibi)
 - [ ] Dead Letter Queue (başarısız saga adımları)
+- [ ] Grafana: saga başarı/başarısızlık oranı paneli (`P11`)
 
-### Phase 9 — Reliability
+**Reliability** (`P9`)
 - [ ] Circuit Breaker (inter-service HTTP calls)
 - [ ] Graceful shutdown (SIGTERM handler)
-- [ ] Health check endpoint'leri (/health, /ready)
-- [ ] Retry + exponential backoff + jitter
 
-### Phase 10 — Distributed Systems (Teori)
+**Distributed Systems — Teori** (`P10`)
 - [ ] **CAP theorem**: Consistency, Availability, Partition Tolerance — ikisi seçilir
 - [ ] **CP vs AP**: PostgreSQL CP, Kafka AP — projede nerede hangi model
 - [ ] **Eventual consistency**: wallet balance nihai tutarlılığa ne zaman ulaşır
@@ -275,25 +301,12 @@ key = user_id → aynı kullanıcının eventleri aynı partition'a gider
 - [ ] **Split brain**: leader election, Redis Sentinel, hangi node doğru kabul edilir
 - [ ] Her servisin CAP konumunu dokümante et — bilinçli tercih
 
-### Phase 11 — Observability
-- [ ] OpenTelemetry SDK her servise ekle
-- [ ] Distributed tracing: trace_id tüm servisler boyunca akıyor
-- [ ] **RED metodolojisi**: Rate (RPS), Errors (error %), Duration (latency) — her servis için
-- [ ] **USE metodolojisi**: Utilization, Saturation, Errors — infra (CPU, memory, DB conn)
-- [ ] **Latency p95 / p99**: histogram_quantile ile Prometheus'ta hesapla
-- [ ] Prometheus metrics: request count, latency histogram, error rate
-- [ ] Grafana dashboard: RED paneli, consumer lag, saga başarı/başarısızlık oranı
-- [ ] Loki structured logging — standart format (Phase 0A'da tanımlanan)
-- [ ] Alert kuralları: error rate > %1, p99 > 500ms, consumer lag > 1000
-
-### Phase 12 — Testing
-- [ ] Unit: business logic (Jest, mock'suz mümkün olduğunca)
-- [ ] Integration: gerçek DB + Redis (Testcontainers)
+**Test** (`P12`)
 - [ ] E2E: tam sipariş akışı (başarılı + başarısız senaryolar)
-- [ ] Load test (k6): wallet concurrent update testi
 - [ ] **Chaos test**: dependency'yi öldür, circuit breaker devreye giriyor mu
 
-### Phase 13 — DevOps
+### Aşama 7 — Production'a Çıkış
+**DevOps** (`P13`)
 - [ ] Her servis için Dockerfile (multi-stage build)
 - [ ] Kubernetes manifests: Deployment, Service, ConfigMap, Secret
 - [ ] Ingress (api-gateway)
@@ -306,11 +319,23 @@ key = user_id → aynı kullanıcının eventleri aynı partition'a gider
 - [ ] **Readiness Probe**: pod hazır değilse traffic gönderme
 - [ ] **Liveness Probe**: pod donmuşsa restart et
 
-### Phase 14 — (Opsiyonel) İleri Konular
+**Güvenlik denetimi** (`P1.5`)
+- [ ] **XSS**: input sanitization, output encoding
+- [ ] **CSRF**: double-submit cookie veya CSRF token (stateful endpoint'ler için)
+- [ ] **OWASP Top 10** checklist: her madde için projede karşılığı nedir gözden geçir
+- [ ] Security test: OWASP ZAP ile basit tarama
+
+**(Opsiyonel) İleri Konular** (`P14`)
 - [ ] CQRS: read/write model ayrımı
 - [ ] Event Sourcing: state yerine event'lerden rebuild
 - [ ] gRPC (HTTP yerine inter-service)
 - [ ] Service Mesh (Istio)
+
+### Her Aşamada (Sürekli)
+- Unit: business logic (Jest, mock'suz mümkün olduğunca) (`P12`)
+- Integration: gerçek DB + Redis (Testcontainers), Aşama 3'ten itibaren (`P12`)
+- Yeni endpoint'lerin OpenAPI dokümanı
+- Aşama sonunda sistemi ayağa kaldırıp uçtan uca dene
 
 ---
 
@@ -367,15 +392,15 @@ paymesh/
 
 ## Notlar
 
-- Phase 0A bitince çalışan bir sistem olmalı (3 servis ayakta, auth çalışıyor)
-- Phase 0A'da log formatı ve config yapısı kesinleşmeli — sonradan değiştirmek maliyetli
-- Phase 0B bitince tüm altyapı hazır, servisler henüz basit
-- Her phase sonunda sistemi ayağa kaldırıp test et
+- Aşama 1 bitince çalışan bir sistem olmalı (3 servis ayakta, birbirine ulaşıyor)
+- Aşama 1'de log formatı ve config yapısı kesinleşmeli — sonradan değiştirmek maliyetli
+- Altyapı ihtiyaç anında eklenir: Kafka (Aşama 4), Jaeger/Prometheus/Grafana/Loki (Aşama 5), RabbitMQ (Aşama 6)
+- Her aşama sonunda sistemi ayağa kaldırıp test et
 - Redis lock: cross-service senaryolar için rezerve, wallet'ta kullanma
-- CQRS, Event Sourcing, gRPC: Phase 14'e ertelenmiş, önce temeli sağlam kur
+- CQRS, Event Sourcing, gRPC: Aşama 7'de opsiyonel, önce temeli sağlam kur
 - Gerçek para işlemi yok, simülasyon
-- Distributed Systems (Phase 10) kod içermez — mimari kararları bilinçli almak için teori
+- Distributed Systems teorisi (Aşama 6) kod içermez — mimari kararları bilinçli almak için
 
 ---
 
-*Başlangıç: Phase 0A — Monorepo yapısı + PostgreSQL + Redis + 3 servis*
+*Şu an: Aşama 1 — ortak HTTP katmanı (http-middleware) + servislerin birbirine ulaşması*
