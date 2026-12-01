@@ -1,6 +1,15 @@
 import pino from "pino";
 
 export const logger = pino({
-  level: "info",
+  level: process.env.NODE_ENV === "production" ? "info" : "debug",
+
   timestamp: pino.stdTimeFunctions.isoTime,
+
+  formatters: {
+    level(label) {
+      return {
+        level: label,
+      };
+    },
+  },
 });

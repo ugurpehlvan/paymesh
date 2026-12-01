@@ -19,5 +19,5 @@ app.get('/health', (req, res) => {
 });
 
 app.listen(config.port, () => {
-  logger.info("Wallet service started");
+  logger.info(`Wallet Service listening on port ${config.port}`);
 });
