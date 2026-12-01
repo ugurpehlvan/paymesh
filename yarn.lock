@@ -45,11 +45,9 @@
     dotenv "^17.2.1"
     zod "^4.1.5"
 
-"@paymesh/error@file:/Users/ugur/Desktop/projects/paymesh/packages/errors":
+"@paymesh/errors@file:/Users/ugur/Desktop/projects/paymesh/packages/errors":
   version "1.0.0"
   resolved "file:packages/errors"
-  dependencies:
-    pino "^9.0.0"
 
 "@paymesh/http-middleware@file:/Users/ugur/Desktop/projects/paymesh/packages/http-middleware":
   version "1.0.0"
@@ -158,11 +156,11 @@
     undici-types "~7.19.0"
 
 "@types/node@^24.3.0":
-  version "24.19.4"
-  resolved "https://registry.npmjs.org/@types/node/-/node-24.19.4.tgz"
-  integrity sha512-s04odlR3ksJrLu7QLi+pddkWLD0RmSbcP9KuWn2/ozQKAp/YgwBC/6x9kJj8yAzZnGPfxePm7zm7nysVPCRagw==
+  version "24.13.3"
+  resolved "https://registry.npmjs.org/@types/node/-/node-24.13.3.tgz"
+  integrity sha512-Dh8vAsV36ig5wa9OX4pXvMc9D3Veibfw2wix0CUwYODLD8nkj9UsLjASr49nPg+2eKzxhBV+v7L8pXvT4e639Q==
   dependencies:
-    undici-types ">=7.24.0 <7.24.7"
+    undici-types "~7.18.0"
 
 "@types/qs@*":
   version "6.15.0"
